@@ -21,7 +21,6 @@
     "db:reset": "ts-node scripts/reset-db.ts"
   },
   "dependencies": {
-    "@getbrevo/brevo": "^3.0.1",
     "@nestjs/cache-manager": "^3.1.0",
     "@nestjs/common": "^11.1.13",
     "@nestjs/config": "^4.0.3",
@@ -35,6 +34,7 @@
     "@simplewebauthn/types": "^12.0.0",
     "@supabase/supabase-js": "^2.95.3",
     "@vercel/node": "^5.5.33",
+    "argon2": "^0.44.0",
     "cache-manager": "^7.2.8",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.3",
@@ -46,13 +46,14 @@
     "passport-jwt": "^4.0.1",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
+    "resend": "^6.9.3",
     "rxjs": "^7.8.2",
     "sanitize-html": "^2.17.0",
-    "secrets.js-grempe": "^2.0.0",
     "stripe": "^20.3.1",
     "vercel": "^50.13.2"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@nestjs/cli": "^11.0.16",
     "@nestjs/schematics": "^11.0.9",
     "@nestjs/testing": "^11.1.13",
@@ -63,11 +64,12 @@
     "@types/qrcode": "^1.5.6",
     "@types/sanitize-html": "^2.16.0",
     "@types/supertest": "^6.0.3",
-    "@typescript-eslint/eslint-plugin": "^8.54.0",
-    "@typescript-eslint/parser": "^8.54.0",
-    "eslint": "^9.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "eslint": "^10.0.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
+    "globals": "^17.4.0",
     "jest": "^30.2.0",
     "prettier": "^3.8.1",
     "source-map-support": "^0.5.21",
@@ -76,7 +78,8 @@
     "ts-loader": "^9.5.4",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.1"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -97,5 +100,18 @@
       "^src/(.*)$": "<rootDir>/$1"
     },
     "testEnvironment": "node"
+  },
+  "pnpm": {
+    "overrides": {
+      "multer": "^2.1.1",
+      "tar": "^7.5.11",
+      "minimatch": "^10.2.3",
+      "undici": "^6.23.0",
+      "ajv": "^8.18.0",
+      "serialize-javascript": "^7.0.3",
+      "file-type": "^21.3.1",
+      "@tootallnate/once": "^3.0.1",
+      "flatted": ">=3.4.2"
+    }
   }
 }

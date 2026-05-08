@@ -1,6 +1,6 @@
 // src/schemas/keyvault.schema.ts
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { HydratedDocument } from "mongoose";
 
 export type KeyVaultDocument = HydratedDocument<KeyVault>;
 
@@ -18,10 +18,10 @@ export class KeyVault {
   @Prop({ required: true })
   iv!: string; // Still need the IV from the frontend
 
-  @Prop({ required: true, default: 'aes-256-gcm' })
+  @Prop({ required: true, default: "aes-256-gcm" })
   algorithm!: string;
 
-  @Prop({ enum: ['password', 'env_var', 'key'], default: 'password' })
+  @Prop({ enum: ["password", "env_var", "key"], default: "password" })
   secretType!: string;
 
   @Prop()
@@ -30,9 +30,31 @@ export class KeyVault {
   @Prop()
   teamId?: string; // Optional team ownership
 
+  @Prop()
+  familyId?: string; // Optional family ownership
+
+  @Prop({ type: [String], default: [] })
+  tags!: string[]; // Flexible tagging
+
+  @Prop({ default: "Unassigned" })
+  folder!: string; // Hierarchical folder support
+
+  @Prop({ default: false })
+  isDeleted!: boolean; // Soft-delete support
+
+  @Prop()
+  deletedAt?: Date;
+
   createdAt?: Date;
   updatedAt?: Date;
 }
 
 export const KeyVaultSchema = SchemaFactory.createForClass(KeyVault);
 KeyVaultSchema.index({ userId: 1, keyName: 1 }, { unique: true });
+KeyVaultSchema.index(
+  { familyId: 1, keyName: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { familyId: { $exists: true } },
+  },
+);

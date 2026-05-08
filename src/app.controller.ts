@@ -1,10 +1,17 @@
-import { Controller, Get, HttpCode, HttpStatus, HttpException, Query } from '@nestjs/common';
-import { AppService } from './app.service';
-import { Public } from './decorator/public.decorator';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  HttpException,
+  Query,
+} from "@nestjs/common";
+import { AppService } from "./app.service";
+import { Public } from "./decorator/public.decorator";
 
 @Controller()
 export class AppController {
-  constructor(private readonly appService: AppService) { }
+  constructor(private readonly appService: AppService) {}
 
   @Public()
   @Get()
@@ -13,16 +20,18 @@ export class AppController {
   }
 
   @Public()
-  @Get('health')
-  async healthCheck(@Query('public') isPublic?: string) {
+  @Get("health")
+  async healthCheck(@Query("public") isPublic?: string) {
     const health = await this.appService.getDetailedHealth();
-    const isPublicRequest = isPublic === 'true';
+    const isPublicRequest = isPublic === "true";
 
     // If critical services are down, return 503
-    if (health.status === 'down') {
+    if (health.status === "down") {
       throw new HttpException(
-        isPublicRequest ? { status: health.status, services: health.services } : health,
-        HttpStatus.SERVICE_UNAVAILABLE
+        isPublicRequest
+          ? { status: health.status, services: health.services }
+          : health,
+        HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
 
@@ -31,7 +40,7 @@ export class AppController {
         status: health.status,
         version: health.version,
         timestamp: health.timestamp,
-        services: health.services
+        services: health.services,
       };
     }
 

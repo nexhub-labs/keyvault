@@ -1,78 +1,88 @@
 // src/schemas/user-keys.schema.ts
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { HydratedDocument } from "mongoose";
+import type { AuthenticatorTransportFuture } from "@simplewebauthn/types";
 
 export type UserKeysDocument = HydratedDocument<UserKeys>;
 
 @Schema({ timestamps: true })
 export class UserKeys {
-    @Prop({ required: true, unique: true })
-    userId!: string;
+  @Prop({ required: true, unique: true })
+  userId!: string;
 
-    @Prop({ required: true })
-    recoveryKeyHash!: string; // Hashed recovery key for validation
+  @Prop({ required: true })
+  recoveryKeyHash!: string; // Hashed recovery key for validation
 
-    @Prop({ required: true })
-    masterPasswordHash!: string; // Hashed master password (PBKDF2)
+  @Prop({ required: true })
+  masterPasswordHash!: string; // Hashed master password (PBKDF2)
 
-    @Prop({ required: true })
-    masterPasswordSalt!: string; // Salt for master password derivation
+  @Prop({ required: true })
+  masterPasswordSalt!: string; // Salt for master password derivation
 
-    @Prop({ required: true })
-    vaultSalt!: string; // Salt for vault encryption key derivation
+  @Prop({ required: true })
+  vaultSalt!: string; // Salt for vault encryption key derivation
 
-    @Prop()
-    email?: string; // User's email for OTP
+  // Argon2id Double-Hashing Fields
+  @Prop()
+  pendingSalt?: string; // Server-issued auth salt during registration (cleared post-commit)
 
-    @Prop({ required: true })
-    wrappedMasterSeed!: string; // Master Seed encrypted with the user's password
+  @Prop({ default: 1 })
+  pepperVersion?: number; // For lazy pepper rotation strategy
 
-    @Prop({ required: true })
-    wrappedMasterSeedIv!: string; // IV for the wrappedMasterSeed
+  @Prop({ index: true })
+  email?: string; // User's email for OTP
 
-    // 2FA Fields
-    @Prop()
-    twoFactorSecret?: string; // Encrypted TOTP secret
+  @Prop({ required: true })
+  wrappedMasterSeed!: string; // Master Seed encrypted with the user's password
 
-    @Prop({ default: false })
-    twoFactorEnabled!: boolean;
+  @Prop({ required: true })
+  wrappedMasterSeedIv!: string; // IV for the wrappedMasterSeed
 
-    @Prop({ type: [String], default: [] })
-    twoFactorBackupCodes!: string[]; // Hashed backup codes
+  // 2FA Fields
+  @Prop()
+  twoFactorSecret?: string; // Encrypted TOTP secret
 
-    // Asymmetric Key Pair (Zero-Knowledge Sharing)
-    @Prop()
-    publicKey?: string; // PEM or SPKI format
+  @Prop({ default: false })
+  twoFactorEnabled!: boolean;
 
-    @Prop()
-    encryptedPrivateKey?: string; // Encrypted with MasterKey
+  @Prop({ type: [String], default: [] })
+  twoFactorBackupCodes!: string[]; // Hashed backup codes
 
-    @Prop()
-    privateKeyIv?: string;
+  // Asymmetric Key Pair (Zero-Knowledge Sharing)
+  @Prop()
+  publicKey?: string; // PEM or SPKI format
 
-    // --- Hardened Security: Passkeys & Hardware Unlock ---
+  @Prop()
+  encryptedPrivateKey?: string; // Encrypted with MasterKey
 
-    @Prop({
-        type: [{
-            credentialID: { type: String, required: true },
-            publicKey: { type: String, required: true }, // Binary/Base64
-            counter: { type: Number, required: true },
-            transports: { type: [String] },
-        }],
-        default: []
-    })
-    passkeys!: {
-        credentialID: string,
-        publicKey: string,
-        counter: number,
-        transports?: string[]
-    }[];
+  @Prop()
+  privateKeyIv?: string;
 
-    @Prop()
-    hardwareWrappedMasterSeed?: string; // Master Seed wrapped with a hardware-derived secret (PRF)
+  // --- Hardened Security: Passkeys & Hardware Unlock ---
 
-    @Prop()
+  @Prop({
+    type: [
+      {
+        credentialID: { type: String, required: true },
+        publicKey: { type: String, required: true }, // Binary/Base64
+        counter: { type: Number, required: true },
+        transports: { type: [String] }, // Cast to AuthenticatorTransportFuture[] in service
+        nickname: { type: String },
+        hardwareWrappedMasterSeed: { type: String },
+        hardwareWrappedMasterSeedIv: { type: String },
+      },
+    ],
+    default: [],
+  })
+  passkeys!: {
+    credentialID: string;
+    publicKey: string;
+    counter: number;
+    transports?: AuthenticatorTransportFuture[];
+    nickname?: string;
+    hardwareWrappedMasterSeed?: string;
     hardwareWrappedMasterSeedIv?: string;
+  }[];
 }
 
 export const UserKeysSchema = SchemaFactory.createForClass(UserKeys);

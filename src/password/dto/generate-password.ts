@@ -1,5 +1,8 @@
-import { IsBoolean, IsInt, Min, Max } from 'class-validator';
-import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../constants/password';
+import { IsBoolean, IsInt, Min, Max } from "class-validator";
+import {
+  MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_LENGTH,
+} from "../../constants/password";
 
 export class GeneratePasswordDto {
   @IsBoolean()

@@ -1,127 +1,118 @@
-# KeyVault Core API
+<div align="center">
+  <h1>🔐 KeyVault Core API</h1>
+  <p><strong>A Next-Generation, Zero-Knowledge Security Vault Built for Scale</strong></p>
 
-A **Zero-Knowledge** password vault API built with NestJS. Your passwords are encrypted on your device before they ever reach the server, ensuring maximum security.
+  <p>
+    <img src="https://img.shields.io/badge/NestJS-E0234E?style=for-the-badge&logo=nestjs&logoColor=white" alt="NestJS" />
+    <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/License-AGPL%203.0-blue?style=for-the-badge" alt="License" />
+  </p>
+</div>
 
-## Overview
+---
 
-KeyVault Core provides a secure backend for storing encrypted password blobs. Unlike traditional password managers, our **Zero-Knowledge Architecture** means:
+## 📖 Overview
 
--   The server **never** sees your plain-text passwords.
--   The server **never** stores your encryption key.
--   Even in a database breach, attackers get only unreadable ciphertext.
+KeyVault Core provides a highly secure, scalable backend for storing encrypted secrets. Built around a **Zero-Knowledge Architecture**, it ensures that your sensitive data remains entirely opaque to the server.
 
-This is the same security model used by industry leaders like **Bitwarden** and **1Password**.
+Unlike traditional storage, our security model guarantees:
+- 🚫 **No Plaintext Access:** The server never receives or processes your plain-text secrets.
+- 🔑 **No Key Storage:** Your encryption keys never leave your device.
+- 🛡️ **Breach Resilience:** In the event of a database compromise, attackers only obtain unreadable ciphertext.
 
-## Features
+---
 
--   **Zero-Knowledge Storage**: Store pre-encrypted password blobs.
--   **Secure Password Generation**: Generate strong, random passwords.
--   **API Key Authentication**: All sensitive endpoints require an API key.
--   **Supabase Integration**: User authentication handled via Supabase.
--   **Rate Limiting**: Built-in throttling to prevent abuse.
+## ✨ Enterprise-Grade Features
 
-## Security Architecture
+- 🔒 **Zero-Knowledge Architecture:** True end-to-end encryption for all stored blobs.
+- 🚀 **Advanced Authentication:** Seamless, passwordless flows using **Passkeys (WebAuthn)** alongside multi-factor authentication (**TOTP**).
+- 👥 **Organization & Family Sharing:** Securely share and manage access to secrets across teams and family members.
+- 🗂️ **Project Scoping:** Organize credentials logically by projects and environments.
+- 🚑 **Emergency Access:** Configurable fallback mechanisms to grant trusted delegates access in critical situations.
+- 🩺 **Security Health Monitoring:** Automated analysis capabilities to detect compromised, reused, or weak credentials.
+- 📜 **Audit Logging:** Comprehensive tracking of all vault access and modifications for strict accountability.
+- 🛡️ **Robust Abuse Protection:** Built-in rate limiting and throttling to prevent brute-force attacks.
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        USER'S DEVICE                            │
-│                                                                 │
-│  Master Password ──► PBKDF2 ──► Encryption Key (never leaves)   │
-│                                         │                       │
-│  Plain Password ──► AES-256-GCM ──► Encrypted Blob + IV         │
-│                                              │                  │
-└──────────────────────────────────────────────│──────────────────┘
-                                               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                        KEYVAULT CORE SERVER                         │
-│                                                                 │
-│  Stores: { encryptedData, iv, keyName, userId }                 │
-│  Does NOT have: Master Password, Encryption Key, Plain Password │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
+---
 
-## Installation
+## 🏗️ Security Architecture
 
-1.  Clone the repository:
+Our system is designed with a strict separation of concerns between the client interface and the server backend.
 
-    ```bash
-    git clone https://github.com/alphadevking/keyvault.git
-    cd keyvault
-    ```
-
-2.  Install dependencies:
-
-    ```bash
-    npm install
-    ```
-
-3.  Configure environment variables (copy `.env.example` to `.env.local`):
-
-    ```bash
-    cp .env.example .env.local
-    # Edit .env.local with your MongoDB and Supabase credentials
-    ```
-
-4.  Start the development server:
-
-    ```bash
-    npm run start:dev
-    ```
-
-## Documentation
-    
-KeyVault Core API uses **Swagger** for interactive API documentation. When the server is running, you can access the documentation at:
-    
-- **Swagger UI**: `http://localhost:3000/docs`
-    
-This provides a complete, up-to-date list of all endpoints, including authentication requirements and request/response schemas.
-
-## Frontend Integration
-
-The frontend must handle encryption/decryption using the **Web Crypto API**:
-
-```javascript
-// Derive key from Master Password
-async function deriveKey(masterPassword, salt) {
-  const encoder = new TextEncoder();
-  const baseKey = await window.crypto.subtle.importKey(
-    'raw', encoder.encode(masterPassword), 'PBKDF2', false, ['deriveKey']
-  );
-  return window.crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: encoder.encode(salt), iterations: 100000, hash: 'SHA-256' },
-    baseKey,
-    { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']
-  );
-}
-
-// Encrypt before storing
-async function encrypt(plainPassword, masterPassword, salt) {
-  const key = await deriveKey(masterPassword, salt);
-  const iv = window.crypto.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(plainPassword);
-  const encrypted = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
-  return {
-    encryptedData: btoa(String.fromCharCode(...new Uint8Array(encrypted))),
-    iv: btoa(String.fromCharCode(...iv))
-  };
-}
+```text
+┌─────────────────────────┐               ┌─────────────────────────┐
+│      CLIENT DEVICE      │               │   KEYVAULT CORE API     │
+│                         │               │                         │
+│ 1. Key Derivation       │   Encrypted   │ 1. Authenticate Request │
+│ 2. Local Encryption   ──┼───────────────┼─► 2. Validate Access    │
+│ 3. Secure Transport     │     Payload   │ 3. Store Ciphertext     │
+│                         │               │                         │
+└─────────────────────────┘               └─────────────────────────┘
 ```
 
-## License
+> **Note on Client Integration:** Client applications are responsible for implementing cryptographic operations locally (e.g., using secure, platform-native encryption APIs) before transmitting payloads to the KeyVault Core API. The API explicitly expects pre-encrypted data and does not enforce specific local encryption platforms (like the Web Crypto API or native libraries), as long as the encryption standard is maintained.
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for details.
+---
 
-### Why AGPL-3.0?
-The KeyVault Core backend is the core of our security infrastructure. We use the AGPL license to protect our SaaS business model while remaining open-source. This ensures that any entity offering KeyVault Core as a service must contribute their modifications back to the community, preventing closed-source forks that could undermine the project's integrity.
+## 🚀 Getting Started
 
-## Contributing
+### Prerequisites
+- [Node.js](https://nodejs.org/) (v18 or higher)
+- [npm](https://www.npmjs.com/) or [pnpm](https://pnpm.io/)
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+### Installation
 
-## Author
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/alphadevking/keyvault.git
+   cd keyvault
+   ```
 
-Favour Orukpe
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
 
--   GitHub: [alphadevking](https://github.com/alphadevking)
--   Twitter: [@alphadevking](https://twitter.com/alphadevking_1)
+3. **Configure the environment:**
+   ```bash
+   cp .env.example .env.local
+   ```
+   *Update `.env.local` with your database and authentication provider details.*
+
+4. **Start the development server:**
+   ```bash
+   npm run start:dev
+   ```
+
+---
+
+## 📚 API Documentation
+
+KeyVault Core features interactive API documentation powered by **Swagger**. 
+
+Once the development server is running, navigate to:
+👉 `http://localhost:3000/docs`
+
+Here you can explore all available REST endpoints, required authentication headers, and detailed request/response schemas.
+
+---
+
+## 🤝 Contributing
+
+We welcome contributions! For major changes or feature requests, please open an issue first to discuss your ideas with the core team.
+
+---
+
+## ⚖️ License
+
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for complete details.
+
+**Note on AGPL-3.0:** As a core security infrastructure piece, the AGPL license protects our open-source integrity. Entities offering KeyVault Core as a hosted service must contribute their modifications back to the vibrant community.
+
+---
+
+## 👤 Author
+
+**Favour Orukpe**
+- GitHub: [@alphadevking](https://github.com/alphadevking)
+- Twitter: [@alphadevking_1](https://twitter.com/alphadevking_1)
