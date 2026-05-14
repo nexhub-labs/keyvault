@@ -21,6 +21,8 @@ import { PricingModule } from "./pricing/pricing.module";
 import { SupabaseModule } from "./supabase/supabase.module";
 import { ConfigWatcherService } from "./config-watcher.service";
 import { CacheModule } from "@nestjs/cache-manager";
+import Keyv from "keyv";
+import KeyvRedis from "@keyv/redis";
 import { Team, TeamSchema } from "./schemas/team.schema";
 import { TeamKey, TeamKeySchema } from "./schemas/team-keys.schema";
 import { Family, FamilySchema } from "./schemas/family.schema";
@@ -73,9 +75,17 @@ import { AdminModule } from "./admin/admin.module";
     AuthModule,
     RecoveryModule,
     EmailModule,
-    CacheModule.register({
+    CacheModule.registerAsync({
       isGlobal: true,
-      ttl: 90000, // 90 seconds (covers 30s TOTP window + tolerance)
+      useFactory: (configService: ConfigService) => {
+        const redisHost = configService.get<string>("REDIS_HOST");
+        const redisPort = configService.get<number>("REDIS_PORT");
+        const stores: Keyv[] = (redisHost && redisPort)
+          ? [new Keyv({ store: new KeyvRedis(`redis://${redisHost}:${redisPort}`), ttl: 90_000 })]
+          : [new Keyv({ ttl: 90_000 })];
+        return { stores };
+      },
+      inject: [ConfigService],
     }),
     PasskeyModule,
   ],

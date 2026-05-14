@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { IS_PUBLIC_KEY } from "../decorator/public.decorator";
+import { SKIP_TWO_FACTOR_KEY } from "../decorator/skip-two-factor.decorator";
 import { RecoveryService } from "../recovery/recovery.service";
 
 /**
@@ -21,45 +22,26 @@ export class TwoFactorGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    // 1. Check if the route is public
+    // 1. Check if the route is public or explicitly exempted from 2FA
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) {
-      return true;
-    }
+    if (isPublic) return true;
+
+    const skipTwoFactor = this.reflector.getAllAndOverride<boolean>(SKIP_TWO_FACTOR_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (skipTwoFactor) return true;
 
     const request = context.switchToHttp().getRequest();
     const user = request.user;
 
     // SupabaseAuthGuard must run before this to populate request.user
-    if (!user) {
-      return false;
-    }
+    if (!user) return false;
 
-    // 2. Check if this is an "Onboarding" or "Setup" route that should be exempted
-    // Endpoints like /auth/setup-master, /auth/setup-contacts, /auth/2fa/setup, /auth/2fa/activate
-    // must be accessible even without 2FA enabled.
-    const path = request.url;
-    const onboardingPaths = [
-      "/auth/setup-master",
-      "/auth/setup-contacts",
-      "/auth/2fa/setup",
-      "/auth/2fa/activate",
-      "/auth/master-status",
-      "/auth/logout",
-      "/auth/recover/initiate-2fa-reset",
-      "/auth/recover/reset-2fa",
-      "/keyvault/store",
-      "/keyvault/update",
-    ];
-
-    if (onboardingPaths.some((p) => path.startsWith(p))) {
-      return true;
-    }
-
-    // 3. Enforce 2FA for users with initialized Master Keys
+    // 2. Enforce 2FA for users with initialized Master Keys
     const userKeys = await this.recoveryService.getUserKeys(user.id);
 
     // If no master setup yet, they are still in onboarding phase 1-3

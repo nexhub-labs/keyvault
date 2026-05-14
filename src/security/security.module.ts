@@ -11,7 +11,6 @@ import { FamilyModule } from "../family/family.module";
 import { ProjectsModule } from "../projects/projects.module";
 import { AuthModule } from "../auth/auth.module";
 import { RecoveryModule } from "../recovery/recovery.module";
-import { Team, TeamSchema } from "../schemas/team.schema";
 import { ApiKey, ApiKeySchema } from "../schemas/api-key.schema";
 import { ApiKeyService } from "./api-key.service";
 import { CryptoService } from "./crypto.service";
@@ -23,7 +22,6 @@ import { TwoFactorGuard } from "./two-factor.guard";
 @Module({
   imports: [
     MongooseModule.forFeature([
-      { name: Team.name, schema: TeamSchema },
       { name: ApiKey.name, schema: ApiKeySchema },
     ]),
     forwardRef(() => TeamsModule),

@@ -3,7 +3,7 @@ import * as crypto from "crypto";
 import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
-} from "src/constants/password";
+} from "../constants/password";
 import { AuditService } from "../audit/audit.service";
 
 @Injectable()

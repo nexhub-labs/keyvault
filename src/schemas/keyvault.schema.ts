@@ -50,11 +50,20 @@ export class KeyVault {
 }
 
 export const KeyVaultSchema = SchemaFactory.createForClass(KeyVault);
+
+// Uniqueness constraints
 KeyVaultSchema.index({ userId: 1, keyName: 1 }, { unique: true });
 KeyVaultSchema.index(
-  { familyId: 1, keyName: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { familyId: { $exists: true } },
-  },
+  { teamId: 1, keyName: 1 },
+  { unique: true, partialFilterExpression: { teamId: { $exists: true } } },
 );
+KeyVaultSchema.index(
+  { familyId: 1, keyName: 1 },
+  { unique: true, partialFilterExpression: { familyId: { $exists: true } } },
+);
+
+// Query performance — every read filters on isDeleted
+KeyVaultSchema.index({ userId: 1, isDeleted: 1 });
+KeyVaultSchema.index({ teamId: 1, isDeleted: 1 });
+KeyVaultSchema.index({ familyId: 1, isDeleted: 1 });
+KeyVaultSchema.index({ projectId: 1, isDeleted: 1 });

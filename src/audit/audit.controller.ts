@@ -21,7 +21,7 @@ import {
   RequestWithUser,
 } from "../security/supabase-auth.guard";
 import { TwoFactorGuard } from "../security/two-factor.guard";
-import { AuditLog } from "src/schemas/audit-log.schema";
+import { AuditLog } from "../schemas/audit-log.schema";
 
 @ApiTags("audit")
 @Controller("audit")

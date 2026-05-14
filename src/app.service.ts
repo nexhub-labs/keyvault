@@ -30,6 +30,22 @@ interface Membership {
 export class AppService {
   private readonly logger = new Logger(AppService.name);
 
+  private async assertTeamMembership(teamId: string, userId: string): Promise<void> {
+    const team = await this.teamModel.findById(teamId);
+    const isMember = team?.members.some(
+      (m: Membership) => m.userId === userId && m.status === "active",
+    );
+    if (!isMember) throw new ForbiddenException("Not a member of this team");
+  }
+
+  private async assertFamilyMembership(familyId: string, userId: string): Promise<void> {
+    const family = await this.familyModel.findById(familyId);
+    const isMember = family?.members.some(
+      (m: Membership) => m.userId === userId && m.status === "active",
+    );
+    if (!isMember) throw new ForbiddenException("Not a member of this family");
+  }
+
   constructor(
     @InjectModel(KeyVault.name) private keyVaultModel: Model<KeyVaultDocument>,
     @InjectModel(Team.name) private teamModel: Model<TeamDocument>,
@@ -89,25 +105,12 @@ export class AppService {
     };
 
     if (filter?.teamId) {
-      // Check if user is member of the team
-      const team = await this.teamModel.findById(filter.teamId);
-      const isMember = team?.members.some(
-        (m: Membership) => m.userId === userId && m.status === "active",
-      );
-      if (!isMember) throw new ForbiddenException("Not a member of this team");
-
-      delete query.userId; // Team secrets are owned by the team ID context
+      await this.assertTeamMembership(filter.teamId, userId);
+      delete query.userId;
       query.teamId = filter.teamId;
     } else if (filter?.familyId) {
-      // Check if user is member of the family
-      const family = await this.familyModel.findById(filter.familyId);
-      const isMember = family?.members.some(
-        (m: Membership) => m.userId === userId && m.status === "active",
-      );
-      if (!isMember)
-        throw new ForbiddenException("Not a member of this family");
-
-      delete query.userId; // Family secrets are owned by the family ID context
+      await this.assertFamilyMembership(filter.familyId, userId);
+      delete query.userId;
       query.familyId = filter.familyId;
     } else if (filter?.projectId) {
       // Defense in Depth: Verify project ownership/membership even if Guard already checked
@@ -154,19 +157,10 @@ export class AppService {
     };
 
     if (teamId) {
-      const team = await this.teamModel.findById(teamId);
-      const isMember = team?.members.some(
-        (m: Membership) => m.userId === userId && m.status === "active",
-      );
-      if (!isMember) throw new ForbiddenException("Not a member of this team");
+      await this.assertTeamMembership(teamId, userId);
       query.teamId = teamId;
     } else if (familyId) {
-      const family = await this.familyModel.findById(familyId);
-      const isMember = family?.members.some(
-        (m: Membership) => m.userId === userId && m.status === "active",
-      );
-      if (!isMember)
-        throw new ForbiddenException("Not a member of this family");
+      await this.assertFamilyMembership(familyId, userId);
       query.familyId = familyId;
     } else {
       query.userId = userId;
@@ -178,32 +172,7 @@ export class AppService {
 
   async createPW(data: Partial<KeyVault>): Promise<KeyVault> {
     try {
-      // 0. Validate Tags (Gap #5)
-      if (data.tags) {
-        if (data.tags.length > 10)
-          throw new BadRequestException("Maximum 10 tags allowed");
-        for (const tag of data.tags) {
-          if (tag.length > 50)
-            throw new BadRequestException("Tag length exceeds 50 characters");
-          if (!/^[a-zA-Z0-9-]+$/.test(tag))
-            throw new BadRequestException(
-              `Invalid tag format: ${tag}. Only alphanumeric and hyphens allowed.`,
-            );
-        }
-      }
-
-      // 0.1 Validate Folder
-      if (data.folder) {
-        if (data.folder.length > 100)
-          throw new BadRequestException("Folder path exceeds 100 characters");
-        if (!/^[a-zA-Z0-9-/_ ]+$/.test(data.folder)) {
-          throw new BadRequestException(
-            "Invalid folder format. Only alphanumeric characters, hyphens, underscores, forward slashes, and spaces are allowed.",
-          );
-        }
-      }
-
-      // 1. Validate Project Ownership and Derive Context (Gap #3)
+      // 1. Validate Project Ownership and Derive Context
       if (data.projectId) {
         const project = await this.projectModel.findById(data.projectId);
         if (!project) throw new NotFoundException("Project not found");
@@ -261,19 +230,9 @@ export class AppService {
       });
 
       if (data.teamId) {
-        const team = await this.teamModel.findById(data.teamId);
-        const isMember = team?.members.some(
-          (m: Membership) => m.userId === data.userId && m.status === "active",
-        );
-        if (!isMember)
-          throw new ForbiddenException("Not a member of this team");
+        await this.assertTeamMembership(data.teamId, data.userId!);
       } else if (data.familyId) {
-        const family = await this.familyModel.findById(data.familyId);
-        const isMember = family?.members.some(
-          (m: Membership) => m.userId === data.userId && m.status === "active",
-        );
-        if (!isMember)
-          throw new ForbiddenException("Not a member of this family");
+        await this.assertFamilyMembership(data.familyId, data.userId!);
       } else {
         if (!data.userId) throw new BadRequestException("User ID is required");
         const { reached, limit } = await this.pricingService.isLimitReached(
@@ -360,20 +319,10 @@ export class AppService {
       };
 
       if (currentTeamId) {
-        const team = await this.teamModel.findById(currentTeamId);
-        const isMember = team?.members.some(
-          (m: Membership) => m.userId === userId && m.status === "active",
-        );
-        if (!isMember)
-          throw new ForbiddenException("Not a member of this team");
+        await this.assertTeamMembership(currentTeamId, userId);
         query.teamId = currentTeamId;
       } else if (currentFamilyId) {
-        const family = await this.familyModel.findById(currentFamilyId);
-        const isMember = family?.members.some(
-          (m: Membership) => m.userId === userId && m.status === "active",
-        );
-        if (!isMember)
-          throw new ForbiddenException("Not a member of this family");
+        await this.assertFamilyMembership(currentFamilyId, userId);
         query.familyId = currentFamilyId;
       } else {
         query.userId = userId;
@@ -388,18 +337,8 @@ export class AppService {
         );
       }
 
-      // 2. Validate Tags if provided
+      // 2. Apply tags if provided (validated by DTO before reaching here)
       if (updateData.tags !== undefined) {
-        if (updateData.tags.length > 10)
-          throw new BadRequestException("Maximum 10 tags allowed");
-        for (const tag of updateData.tags) {
-          if (tag.length > 50)
-            throw new BadRequestException("Tag length exceeds 50 characters");
-          if (!/^[a-zA-Z0-9-]+$/.test(tag))
-            throw new BadRequestException(
-              `Invalid tag format: ${tag}. Only alphanumeric and hyphens allowed.`,
-            );
-        }
         existing.tags = updateData.tags;
       }
 
@@ -441,15 +380,8 @@ export class AppService {
         this.logger.log(`Vault item ${keyName} transcoded for target context`);
       }
 
-      // 4. Update Folder if provided
+      // 4. Update Folder if provided (validated by DTO before reaching here)
       if (updateData.folder !== undefined && updateData.folder !== "") {
-        if (updateData.folder.length > 100)
-          throw new BadRequestException("Folder path exceeds 100 characters");
-        if (!/^[a-zA-Z0-9-/_ ]+$/.test(updateData.folder)) {
-          throw new BadRequestException(
-            "Invalid folder format. Only alphanumeric characters, hyphens, underscores, forward slashes, and spaces are allowed.",
-          );
-        }
         existing.folder = updateData.folder;
       } else if (updateData.folder === "") {
         existing.folder = "Unassigned";
@@ -482,19 +414,10 @@ export class AppService {
       isDeleted: false,
     };
     if (teamId) {
-      const team = await this.teamModel.findById(teamId);
-      const isMember = team?.members.some(
-        (m: Membership) => m.userId === userId && m.status === "active",
-      );
-      if (!isMember) throw new ForbiddenException("Not a member of this team");
+      await this.assertTeamMembership(teamId, userId);
       query.teamId = teamId;
     } else if (familyId) {
-      const family = await this.familyModel.findById(familyId);
-      const isMember = family?.members.some(
-        (m: Membership) => m.userId === userId && m.status === "active",
-      );
-      if (!isMember)
-        throw new ForbiddenException("Not a member of this family");
+      await this.assertFamilyMembership(familyId, userId);
       query.familyId = familyId;
     } else {
       query.userId = userId;

@@ -16,8 +16,16 @@ import {
 } from "@nestjs/common";
 import { PasswordService } from "./password.service";
 import { GeneratePasswordDto } from "./dto/generate-password";
+import {
+  StoreVaultItemDto,
+  UpdateVaultItemDto,
+  DeleteVaultItemDto,
+  ListSecretsQueryDto,
+  RetrieveSecretQueryDto,
+} from "./dto/vault.dto";
 import { AppService } from "./../../src/app.service";
 import { Public } from "../decorator/public.decorator";
+import { SkipTwoFactor } from "../decorator/skip-two-factor.decorator";
 import {
   SupabaseAuthGuard,
   RequestWithUser,
@@ -91,7 +99,8 @@ export class PasswordController {
   }
 
   @Post("store")
-  @TenancyIsolation({ resourceType: "VaultItem", idParam: "keyName" }) // Validates teamId/familyId/projectId if present
+  @SkipTwoFactor()
+  @TenancyIsolation({ resourceType: "VaultItem", idParam: "keyName" })
   @SecurityAudit({
     action: "VAULT_ITEM_STORE",
     resourceType: "VaultItem",
@@ -100,59 +109,28 @@ export class PasswordController {
   async storeEncryptedPassword(
     @Req() req: RequestWithUser,
     @Headers("x-device-id") deviceId: string,
-    @Body()
-    data: {
-      encryptedData: string;
-      iv: string;
-      keyName: string;
-      projectId?: string;
-      teamId?: string;
-      familyId?: string;
-      tags?: string[];
-      secretType?: string;
-      folder?: string;
-    },
+    @Body() data: StoreVaultItemDto,
   ) {
     const { user } = req;
-    const {
-      encryptedData,
-      iv,
-      keyName,
-      projectId,
-      teamId,
-      familyId,
-      tags,
-      secretType,
-      folder,
-    } = data;
-
     await this.pricingService.validateDevice(user.id, deviceId);
-
-    if (!encryptedData || !iv || !keyName) {
-      throw new HttpException(
-        "Encrypted data, IV, and key name are required",
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
     await this.keyVault.createPW({
       userId: user.id,
-      keyName,
-      encryptedData,
-      iv,
+      keyName: data.keyName,
+      encryptedData: data.encryptedData,
+      iv: data.iv,
       algorithm: "aes-256-gcm",
-      projectId,
-      teamId,
-      familyId,
-      tags: tags || [],
-      secretType: secretType || "password",
-      folder: folder || "Unassigned",
+      projectId: data.projectId,
+      teamId: data.teamId,
+      familyId: data.familyId,
+      tags: data.tags ?? [],
+      secretType: data.secretType ?? "password",
+      folder: data.folder ?? "Unassigned",
     });
-
-    return { message: `Secure blob for ${keyName} stored successfully` };
+    return { message: `Secure blob for ${data.keyName} stored successfully` };
   }
 
   @Post("update")
+  @SkipTwoFactor()
   @TenancyIsolation({ resourceType: "VaultItem", idParam: "keyName" })
   @SecurityAudit({
     action: "VAULT_ITEM_UPDATE",
@@ -162,52 +140,28 @@ export class PasswordController {
   async updateEncryptedPassword(
     @Req() req: RequestWithUser,
     @Headers("x-device-id") deviceId: string,
-    @Body()
-    data: {
-      keyName: string;
-      projectId?: string;
-      tags?: string[];
-      folder?: string;
-      encryptedData?: string;
-      iv?: string;
-      currentTeamId?: string;
-      currentFamilyId?: string;
-    },
+    @Body() data: UpdateVaultItemDto,
   ) {
     const { user } = req;
-    const {
-      keyName,
-      projectId,
-      tags,
-      folder,
-      encryptedData,
-      iv,
-      currentTeamId,
-      currentFamilyId,
-    } = data;
-
     await this.pricingService.validateDevice(user.id, deviceId);
-
-    if (!keyName) {
-      throw new HttpException(
-        "Key name is required for update",
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
     await this.keyVault.updatePW(
       user.id,
-      keyName,
-      { projectId, tags, folder, encryptedData, iv },
-      currentTeamId,
-      currentFamilyId,
+      data.keyName,
+      {
+        projectId: data.projectId,
+        tags: data.tags,
+        folder: data.folder,
+        encryptedData: data.encryptedData,
+        iv: data.iv,
+      },
+      data.currentTeamId,
+      data.currentFamilyId,
     );
-
-    return { message: `Metadata for ${keyName} updated successfully` };
+    return { message: `Metadata for ${data.keyName} updated successfully` };
   }
 
   @Get("secrets")
-  @Throttle({ default: { limit: 10, ttl: 60000 } }) // Limit retrieval rate to 10/min
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @TenancyIsolation({ resourceType: "VaultItem", idParam: "keyName" })
   @SecurityAudit({
     action: "VAULT_VIEW",
@@ -217,13 +171,7 @@ export class PasswordController {
   async listSecrets(
     @Req() req: RequestWithUser,
     @Headers("x-device-id") deviceId: string,
-    @Query()
-    query?: {
-      projectId?: string;
-      teamId?: string;
-      familyId?: string;
-      secretType?: string;
-    },
+    @Query() query: ListSecretsQueryDto,
   ) {
     const { user } = req;
     await this.pricingService.validateDevice(user.id, deviceId);
@@ -231,7 +179,7 @@ export class PasswordController {
   }
 
   @Get("secrets/:keyName")
-  @Throttle({ default: { limit: 10, ttl: 60000 } }) // Limit retrieval rate to 10/min (Defense against bulk export attempts)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @TenancyIsolation({ resourceType: "VaultItem", idParam: "keyName" })
   @SecurityAudit({
     action: "VAULT_ITEM_RETRIEVE",
@@ -242,7 +190,7 @@ export class PasswordController {
     @Req() req: RequestWithUser,
     @Headers("x-device-id") deviceId: string,
     @Param("keyName") keyName: string,
-    @Query() query?: { teamId?: string; familyId?: string },
+    @Query() query: RetrieveSecretQueryDto,
   ) {
     const { user } = req;
 
@@ -284,13 +232,10 @@ export class PasswordController {
   })
   async deletePassword(
     @Req() req: RequestWithUser,
-    @Body() data: { keyName: string; teamId?: string; familyId?: string },
+    @Body() data: DeleteVaultItemDto,
   ) {
     const { user } = req;
-    const { keyName, teamId, familyId } = data;
-
-    await this.keyVault.deletePW(user.id, keyName, teamId, familyId);
-
-    return { message: `Secret for ${keyName} deleted successfully` };
+    await this.keyVault.deletePW(user.id, data.keyName, data.teamId, data.familyId);
+    return { message: `Secret for ${data.keyName} deleted successfully` };
   }
 }

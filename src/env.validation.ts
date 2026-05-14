@@ -4,6 +4,9 @@ import {
   IsString,
   validateSync,
   IsOptional,
+  IsInt,
+  Min,
+  Max,
 } from "class-validator";
 import { plainToInstance } from "class-transformer";
 
@@ -134,6 +137,17 @@ class EnvironmentVariables {
 
   @IsString()
   SALT_HMAC_KEY!: string;
+
+  // Redis (optional — omit for single-instance / dev; required for multi-instance)
+  @IsString()
+  @IsOptional()
+  REDIS_HOST?: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  @IsOptional()
+  REDIS_PORT?: number;
 }
 
 export function validate(config: Record<string, unknown>) {

@@ -5,16 +5,16 @@ import {
   ForbiddenException,
   Inject,
   forwardRef,
+  NotFoundException,
 } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { Model } from "mongoose";
-import { Team, TeamDocument } from "../schemas/team.schema";
+import { TeamsService } from "../teams/teams.service";
 import { AuthService } from "../auth/auth.service";
 
 @Injectable()
 export class PolicyGuard implements CanActivate {
   constructor(
-    @InjectModel(Team.name) private teamModel: Model<TeamDocument>,
+    @Inject(forwardRef(() => TeamsService))
+    private teamsService: TeamsService,
     @Inject(forwardRef(() => AuthService))
     private authService: AuthService,
   ) {}
@@ -25,25 +25,21 @@ export class PolicyGuard implements CanActivate {
     const teamId =
       request.body?.teamId || request.params?.id || request.query?.teamId;
 
-    // If no teamId is present, we skip this guard.
-    // Other guards (like TenancyIsolationGuard) handle access control.
-    if (!teamId) {
-      return true;
+    if (!teamId) return true;
+
+    let team;
+    try {
+      team = await this.teamsService.getTeam(teamId, user.id);
+    } catch (err) {
+      if (err instanceof NotFoundException) return true; // Let TenancyIsolationGuard handle 404
+      throw err;
     }
 
-    const team = await this.teamModel.findById(teamId).exec();
-    if (!team) {
-      return true; // Let other guards handle 404
-    }
-
-    // Apply Policies
-    const { policies } = team;
-
-    if (policies.require2FA) {
+    if (team.policies?.require2FA) {
       const is2FAEnabled = await this.authService.is2FAEnabled(user.id);
       if (!is2FAEnabled) {
         throw new ForbiddenException(
-          `Access denied. This team requires Two-Factor Authentication to be enabled on your account.`,
+          "Access denied. This team requires Two-Factor Authentication to be enabled on your account.",
         );
       }
     }
